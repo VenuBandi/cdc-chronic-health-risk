@@ -1,0 +1,10 @@
+outputs/*.csv
+outputs/*.json
+data/*.csv
+data/*.xlsx
+__pycache__/
+.DS_Store
+*.pyc
+.ipynb_checkpoints/
+*.egg-info/
+.env

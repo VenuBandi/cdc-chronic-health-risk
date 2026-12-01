@@ -1,0 +1,10 @@
+pandas>=1.5
+numpy>=1.23
+scikit-learn>=1.2
+matplotlib>=3.6
+seaborn>=0.12
+scipy>=1.9
+factor-analyzer>=0.4
+libpysal>=4.6
+esda>=2.4
+folium>=0.14

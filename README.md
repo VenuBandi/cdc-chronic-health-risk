@@ -2,7 +2,7 @@
 
 **A Machine-Learning & Spatial Analysis Study of 10 Chronic Diseases Across 78,445 US Census Tracts**
 
-> CDC PLACES 2024 · Composite Health Risk Index (CHRI) · Random Forest / SHAP · 7-Model Peer Review
+> CDC PLACES 2024 · Composite Health Risk Index (CHRI) · Random Forest / SHAP · Independent Peer Review
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -25,7 +25,7 @@ Live interactive map → [venubandi.github.io/cdc-chronic-health-risk](https://v
 10. [External Validation — Life Expectancy](#10-external-validation--life-expectancy)
 11. [Age Confounding — Direct ACS 2022 Test](#11-age-confounding--direct-acs-2022-test)
 12. [SVI Divergence — The 760 Missed Communities](#12-svi-divergence--the-760-missed-communities)
-13. [7-Model Independent Peer Review](#13-7-model-independent-peer-review)
+13. [Independent Methodological Review](#13-independent-methodological-review)
 14. [Key Limitations](#14-key-limitations)
 15. [Conclusion](#15-conclusion)
 
@@ -139,10 +139,10 @@ No published study had:
 | 2. Data acquisition | CDC PLACES 2024 (official release); ACS 5-yr 2022 (Census API); USALEEP 2010–2015 |
 | 3. Data understanding | Missingness audit (6,627 tracts; 5,077 from Florida SVI gap); disease range verification; BPMED denominator note |
 | 4. Evaluation design | State-holdout (10 withheld states per fold); separate from development data |
-| 5. Preprocessing & features | StandardScaler fit on training only; applied to test/holdout; 27 predictors validated as temporally upstream |
-| 6. Training & tuning | XGBoost + LightGBM; early stopping (100 rounds); hyperparameter search within training folds |
+| 5. Preprocessing & features | StandardScaler fit on training only; applied to test/holdout; 25 predictors (all CDC PLACES) |
+| 6. Training & tuning | Random Forest with GridSearchCV (3-fold CV); Gradient Boosting as comparison |
 | 7. Independent evaluation | MAE, R², RMSE on 10 withheld states; bootstrap CIs (200 resamples) |
-| 8. Interpretation & validation | SHAP TreeExplainer; PCA diagnostics; age confounding test; life expectancy validation |
+| 8. Interpretation & validation | SHAP feature importance; PCA diagnostics; age confounding test; life expectancy validation |
 | 9. Reproducible packaging | Open-source GitHub repo; all results saved as CSV |
 | 10. Deployment / monitoring | Not deployed; designed for reproducibility with public data |
 
@@ -170,9 +170,9 @@ For each disease, **10 states were fully withheld** from training. Models were f
 Pipeline steps:
 - Random 80/20 train/test within-state; separate state-holdout (10 fully withheld states per fold)
 - StandardScaler fit on training data only; applied to test/holdout at inference time
-- XGBoost and LightGBM with early stopping (100 rounds)
+- Random Forest with GridSearchCV (3-fold CV); Gradient Boosting as comparison model
 - Bootstrap CIs (200 resamples) on state-holdout MAE and R²
-- SHAP TreeExplainer on test set only
+- SHAP feature importance on test set only
 
 ---
 
@@ -354,7 +354,7 @@ Methodology reviewed by an independent review panel across 7 statistical dimensi
 | KMO/Bartlett's/parallel analysis missing | KMO=0.835, χ²=1.3M, retain 2 PCs | ✅ Done |
 | Moran's I on CHRI itself | I=0.484, p<0.001, 999 permutations | ✅ Done |
 | No external health outcome validation | USALEEP LE r=−0.464, 4.3-yr gradient | ✅ Done |
-| Age confounding unaddressed | ACS 2022 direct test: R²=0.179 | ✅ Done |
+| Age confounding unaddressed | ACS 2022 direct test: R²=0.163 | ✅ Done |
 | Circular validation critique | 760 divergence tracts + LE correlation as independent evidence | ✅ Done |
 | Shared BRFSS inflation | Disclosed in Limitations; mean inter-disease r=0.641 | ✅ Done |
 
@@ -363,7 +363,7 @@ Methodology reviewed by an independent review panel across 7 statistical dimensi
 ## 14. Key Limitations
 
 1. All disease measures from same BRFSS/MrP pipeline — may inflate cross-disease correlations (mean inter-disease r=0.641)
-2. Crude (not age-standardized) prevalence. Age confounding real but non-dominant (R²=0.179)
+2. Crude (not age-standardized) prevalence. Age confounding real but non-dominant (R²=0.163)
 3. BPMED has a conditional denominator (% of hypertensives, not all adults). Sensitivity: r=0.9973
 4. Cancer's distinct geographic axis (PC2) is not fully captured in CHRI (PC1)
 5. 5,077 tracts excluded due to missing BPHIGH/HIGHCHOL/BPMED — may bias toward urban/suburban tracts
@@ -384,7 +384,7 @@ This study delivers the first state-holdout validated pipeline for census-tract 
 The Composite Health Risk Index:
 - Synthesizes 10 diseases into a single interpretable geographic burden score
 - Externally validated against life expectancy (r=−0.464, 4.3-year tier gradient)
-- Confirmed **not** primarily an aging geography index (R²=0.179)
+- Confirmed **not** primarily an aging geography index (R²=0.163)
 - Identifies 760–1,907 aging communities (median age 56.2 yrs) with accumulated disease burden and near-average life expectancy (79.5 yrs) — systematically missed by the Social Vulnerability Index and in the optimal intervention window before mortality peaks
 
 All 5 pre-registered hypotheses confirmed. The pipeline is fully open-source, reproducible from public data, and ready for extension to age-standardized rates and spatial regression modeling.
@@ -403,7 +403,7 @@ pip install -r requirements.txt
 
 Download the CDC PLACES 2024 census-tract CSV from [data.cdc.gov](https://data.cdc.gov) and place it in the repo root.
 
-**Key dependencies:** scikit-learn, XGBoost, LightGBM, SHAP, pandas, numpy, geopandas, libpysal, matplotlib
+**Key dependencies:** scikit-learn, SHAP, pandas, numpy, geopandas, libpysal, matplotlib
 
 ---
 

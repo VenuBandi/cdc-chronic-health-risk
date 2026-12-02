@@ -112,7 +112,7 @@ canvas{position:absolute;inset:0}
   <button class="mode-btn"        id="btnMissed"  onclick="setMode('missed')" >🔴 Missed Communities</button>
   <div class="sep"></div>
   <div class="chip"><b>58,810</b> tracts</div>
-  <div class="chip red"><b>990</b> divergent tracts</div>
+  <div class="chip red"><b>977</b> divergent tracts</div>
   <div class="chip amber"><b>424</b> missed counties</div>
   <div class="chip"><b>r = −0.471</b> CHRI × LE</div>
   <div class="compare-hint" id="cmpHint">← Drag white line to compare →</div>
@@ -158,7 +158,7 @@ canvas{position:absolute;inset:0}
   <!-- Stats -->
   <div id="stats">
     <div class="stat-title">Key Findings</div>
-    <div class="stat-row"><span class="stat-val red">990</span><span class="stat-lbl">Divergent tracts<br>(High CHRI, Low SVI)</span></div>
+    <div class="stat-row"><span class="stat-val red">977</span><span class="stat-lbl">Divergent tracts<br>(High CHRI, Low SVI proxy)</span></div>
     <div class="stat-row"><span class="stat-val">+56%</span><span class="stat-lbl">CHD excess in<br>divergent tracts</span></div>
     <div class="stat-row"><span class="stat-val">+25%</span><span class="stat-lbl">COPD excess</span></div>
     <div class="stat-row"><span class="stat-val grn">69.5%</span><span class="stat-lbl">PC1 variance (CHRI)</span></div>
@@ -288,7 +288,7 @@ function pickCounty(x, y) {
 function bvColor(d)  { return d ? BV[d.ct][d.st] : '#1c2128'; }
 function chriCol(d)  { return d ? TIER_COL[d.ct]  : '#1c2128'; }
 function sdohCol(d)  { return d ? SDOH_COL[d.st]  : '#1c2128'; }
-function missCol(d)  { return (d && d.ct===2 && d.st===0) ? '#dc2626' : 'rgba(28,33,40,0.55)'; }
+function missCol(d)  { return (d && d.missed) ? '#dc2626' : 'rgba(28,33,40,0.55)'; }
 
 // ═══════════════════════════════════════════════════════════════════════════
 // DRAW  (main canvas)
@@ -443,7 +443,7 @@ function showTip(e, f) {
   document.getElementById('tipST').textContent   = TIER_LBL[d.st] + ' SVI';
   document.getElementById('tipNT').textContent   = (d.nt||0).toLocaleString();
   document.getElementById('tipND').textContent   = (d.nd||0).toLocaleString();
-  const missed = d.ct===2 && d.st===0;
+  const missed = d.missed;
   const flag = document.getElementById('tipFlag');
   flag.style.display = missed ? 'block' : 'none';
   tip.style.display = 'block';
@@ -501,10 +501,11 @@ function setLoadProgress(pct, txt) {
       countyMap[c.f] = {
         c: c.c, s: c.s, f: c.f,
         ch: c.ch, sd: c.sd,
-        ct: c.ch < 42 ? 0 : c.ch < 50 ? 1 : 2,
-        st: c.sd < 17 ? 0 : c.sd < 29 ? 1 : 2,
+        ct: c.ch < 45.3 ? 0 : c.ch < 50.6 ? 1 : 2,  // actual terciles
+        st: c.sd < 17.1 ? 0 : c.sd < 22.9 ? 1 : 2,  // actual terciles
         nt: c.n_tracts   || 0,
-        nd: c.n_divergent|| 0,
+        nd: c.nd || 0,
+        missed: c.q === 'High Disease, Low Vulnerability (Missed)',
       };
     });
     countyFeatures = topojson.feature(counties, counties.objects.counties).features;

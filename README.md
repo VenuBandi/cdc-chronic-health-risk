@@ -13,6 +13,14 @@
 
 CHRI correlates with actual life expectancy at **r = −0.471** (n = 53,003 tracts, USALEEP — death certificates, independent of BRFSS). High-burden tracts live **4.3 fewer years** on average (75.8 vs 80.1 years).
 
+### 🗺 Interactive Map — [Explore CHRI vs SVI Across All US Counties](interactive_map/index.html)
+
+> **Four views in one map** — open the file directly in your browser:
+> - 🟢 **Tract CHRI Tiers** — 58,810 census tract dots, green / yellow / red by risk tier
+> - ⬛ **Bivariate CHRI × SVI** — county choropleth encoding both variables simultaneously; bright red = missed communities
+> - ⇄ **Compare CHRI vs SVI** — drag a slider to split the map left (CHRI) vs right (SVI) on the same geography
+> - 🔴 **Missed Communities** — dims everything; lights up the 424 counties SVI-based targeting would deprioritize
+
 ---
 
 ## Results

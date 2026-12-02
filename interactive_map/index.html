@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CHRI vs SVI — CDC PLACES 2024 Interactive Map</title>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<style>
+/* ── Reset & base ─────────────────────────────────────────────────────────── */
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:#0d1117;color:#e2e8f0;height:100vh;display:flex;flex-direction:column;overflow:hidden;user-select:none}
+
+/* ── Header ───────────────────────────────────────────────────────────────── */
+.hdr{background:#0d1117;border-bottom:1px solid #21262d;padding:9px 18px;display:flex;align-items:center;gap:0;flex-shrink:0}
+.hdr-left h1{font-size:.98rem;font-weight:700;color:#e6edf3;line-height:1.3}
+.hdr-left h1 em{color:#58a6ff;font-style:normal}
+.hdr-left .sub{font-size:.67rem;color:#6e7681;margin-top:1px}
+.hdr-right{margin-left:auto;text-align:right}
+.hdr-right .author{font-size:.67rem;color:#484f58}
+.hdr-right .author b{color:#8b949e}
+
+/* ── Toolbar ──────────────────────────────────────────────────────────────── */
+.toolbar{display:flex;align-items:center;gap:6px;padding:7px 16px;background:#161b22;border-bottom:1px solid #21262d;flex-shrink:0;flex-wrap:wrap}
+.mode-btn{padding:5px 13px;font-size:.76rem;font-weight:500;border:1px solid #30363d;border-radius:5px;background:#21262d;color:#8b949e;cursor:pointer;transition:all .15s;white-space:nowrap}
+.mode-btn:hover{border-color:#58a6ff;color:#e6edf3;background:#1c2128}
+.mode-btn.active{background:#1f6feb;border-color:#388bfd;color:#fff}
+.sep{width:1px;height:20px;background:#21262d;flex-shrink:0;margin:0 2px}
+.chip{background:#0d1117;border:1px solid #21262d;border-radius:12px;padding:3px 10px;font-size:.69rem;color:#6e7681;white-space:nowrap}
+.chip b{color:#c9d1d9}
+.chip.red b{color:#f85149}
+.chip.amber b{color:#d29922}
+.compare-hint{font-size:.7rem;color:#484f58;margin-left:4px;display:none}
+
+/* ── Map wrap ─────────────────────────────────────────────────────────────── */
+.wrap{position:relative;flex:1;overflow:hidden}
+canvas{position:absolute;inset:0}
+#bgC  {z-index:1}
+#mainC{z-index:2;cursor:crosshair}
+
+/* ── Side labels (compare mode) ───────────────────────────────────────────── */
+.side-label{position:absolute;top:50%;transform:translateY(-50%);font-size:.82rem;font-weight:600;pointer-events:none;z-index:8;padding:7px 11px;border-radius:7px;backdrop-filter:blur(5px);display:none;line-height:1.5}
+#lblL{left:14px;background:rgba(13,17,23,.8);color:#58a6ff;border:1px solid #1f6feb}
+#lblR{right:14px;background:rgba(13,17,23,.8);color:#f0883e;border:1px solid #bd561d}
+
+/* ── Legend ───────────────────────────────────────────────────────────────── */
+#legend{position:absolute;bottom:14px;left:14px;z-index:10;background:rgba(13,17,23,.9);border:1px solid #21262d;border-radius:9px;padding:12px 14px;backdrop-filter:blur(8px);min-width:170px}
+.leg-title{font-size:.62rem;font-weight:700;color:#484f58;text-transform:uppercase;letter-spacing:.07em;margin-bottom:9px}
+
+/* bivariate grid */
+.bv-wrap{display:flex;gap:4px;align-items:flex-end}
+.bv-y{font-size:.59rem;color:#484f58;writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;line-height:1.3}
+.bv-block{display:flex;flex-direction:column;gap:3px}
+.bv-row{display:flex;gap:3px}
+.bv-cell{width:22px;height:22px;border-radius:3px;cursor:default;transition:transform .1s}
+.bv-cell:hover{transform:scale(1.15)}
+.bv-cell.missed{outline:2px solid #fff;outline-offset:1px}
+.bv-xax{display:flex;gap:3px;margin-top:3px}
+.bv-xax span{width:22px;font-size:.58rem;color:#484f58;text-align:center}
+
+/* simple rows (other modes) */
+.leg-rows{display:none}
+.leg-row{display:flex;align-items:center;gap:8px;margin-bottom:5px;font-size:.74rem;color:#8b949e}
+.leg-swatch{width:13px;height:13px;border-radius:3px;flex-shrink:0}
+.leg-row small{font-size:.62rem;color:#484f58;display:block}
+
+/* ── Stats panel ──────────────────────────────────────────────────────────── */
+#stats{position:absolute;top:12px;right:12px;z-index:10;background:rgba(13,17,23,.9);border:1px solid #21262d;border-radius:9px;padding:12px 14px;backdrop-filter:blur(8px);width:195px}
+.stat-title{font-size:.62rem;font-weight:700;color:#484f58;text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px}
+.stat-row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px}
+.stat-val{font-size:1.1rem;font-weight:700;color:#58a6ff}
+.stat-val.red{color:#f85149}
+.stat-val.grn{color:#3fb950}
+.stat-val.amb{color:#d29922}
+.stat-lbl{font-size:.67rem;color:#6e7681;text-align:right;max-width:115px;line-height:1.3}
+.stat-note{font-size:.61rem;color:#484f58;border-top:1px solid #21262d;padding-top:7px;margin-top:3px;line-height:1.4}
+
+/* ── Tooltip ──────────────────────────────────────────────────────────────── */
+#tip{position:absolute;z-index:20;background:#161b22;border:1px solid #30363d;border-radius:7px;padding:9px 13px;font-size:.74rem;pointer-events:none;display:none;max-width:230px;box-shadow:0 8px 28px rgba(0,0,0,.55);line-height:1.65}
+#tip .tip-name{font-weight:700;color:#e6edf3;font-size:.8rem;margin-bottom:4px;border-bottom:1px solid #21262d;padding-bottom:4px}
+.tip-row{display:flex;justify-content:space-between;gap:12px;color:#8b949e}
+.tip-row span:last-child{color:#c9d1d9;font-weight:500}
+.tip-missed{color:#f85149;font-weight:700;margin-top:5px;font-size:.74rem;padding:3px 7px;background:rgba(248,81,73,.1);border-radius:4px;border:1px solid rgba(248,81,73,.2)}
+
+/* ── Load overlay ─────────────────────────────────────────────────────────── */
+#loader{position:absolute;inset:0;background:#0d1117;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.spin{width:30px;height:30px;border:3px solid #21262d;border-top-color:#58a6ff;border-radius:50%;animation:sp .75s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.load-txt{font-size:.8rem;color:#484f58}
+.load-bar{width:200px;height:3px;background:#21262d;border-radius:2px;overflow:hidden}
+.load-fill{height:100%;background:#1f6feb;border-radius:2px;width:0;transition:width .4s}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="hdr">
+  <div class="hdr-left">
+    <h1>CHRI vs <em>Social Vulnerability Index</em> — CDC PLACES 2024</h1>
+    <div class="sub">Chronic Health Risk Index · 78,445 US Census Tracts · 3,143 Counties</div>
+  </div>
+  <div class="hdr-right">
+    <div class="author"><b>Venu Bandi</b> · MPS Data Science, UMBC</div>
+  </div>
+</div>
+
+<!-- Toolbar -->
+<div class="toolbar">
+  <button class="mode-btn active" id="btnDots"    onclick="setMode('dots')"   >🟢 Tract CHRI Tiers</button>
+  <button class="mode-btn"        id="btnBV"      onclick="setMode('bv')"     >⬛ Bivariate CHRI×SVI</button>
+  <button class="mode-btn"        id="btnCompare" onclick="setMode('compare')">⇄ Compare CHRI vs SVI</button>
+  <button class="mode-btn"        id="btnMissed"  onclick="setMode('missed')" >🔴 Missed Communities</button>
+  <div class="sep"></div>
+  <div class="chip"><b>58,810</b> tracts</div>
+  <div class="chip red"><b>990</b> divergent tracts</div>
+  <div class="chip amber"><b>424</b> missed counties</div>
+  <div class="chip"><b>r = −0.471</b> CHRI × LE</div>
+  <div class="compare-hint" id="cmpHint">← Drag white line to compare →</div>
+</div>
+
+<!-- Map -->
+<div class="wrap" id="wrap">
+
+  <div id="loader">
+    <div class="spin"></div>
+    <div class="load-txt" id="loadTxt">Loading county boundaries…</div>
+    <div class="load-bar"><div class="load-fill" id="loadFill"></div></div>
+  </div>
+
+  <canvas id="bgC"></canvas>
+  <canvas id="mainC"></canvas>
+
+  <div class="side-label" id="lblL">← CHRI<br><span style="font-size:.7rem;font-weight:400;color:#8b949e">Disease Burden</span></div>
+  <div class="side-label" id="lblR">SVI Proxy →<br><span style="font-size:.7rem;font-weight:400;color:#8b949e">Measured Vulnerability</span></div>
+
+  <!-- Legend -->
+  <div id="legend">
+    <div class="leg-title" id="legTitle">CHRI Risk Tier</div>
+
+    <!-- bivariate grid -->
+    <div class="bv-wrap" id="bvL" style="display:none">
+      <div class="bv-y">CHRI ↑ High</div>
+      <div class="bv-block">
+        <div class="bv-row" id="bvRow2"></div>
+        <div class="bv-row" id="bvRow1"></div>
+        <div class="bv-row" id="bvRow0"></div>
+        <div class="bv-xax">
+          <span>Low</span><span>Med</span><span>High</span>
+        </div>
+        <div style="font-size:.59rem;color:#484f58;text-align:center;margin-top:1px">SVI Proxy →</div>
+      </div>
+    </div>
+
+    <!-- simple rows -->
+    <div class="leg-rows" id="legRows"></div>
+  </div>
+
+  <!-- Stats -->
+  <div id="stats">
+    <div class="stat-title">Key Findings</div>
+    <div class="stat-row"><span class="stat-val red">990</span><span class="stat-lbl">Divergent tracts<br>(High CHRI, Low SVI)</span></div>
+    <div class="stat-row"><span class="stat-val">+56%</span><span class="stat-lbl">CHD excess in<br>divergent tracts</span></div>
+    <div class="stat-row"><span class="stat-val">+25%</span><span class="stat-lbl">COPD excess</span></div>
+    <div class="stat-row"><span class="stat-val grn">69.5%</span><span class="stat-lbl">PC1 variance (CHRI)</span></div>
+    <div class="stat-row"><span class="stat-val amb">4.3 yrs</span><span class="stat-lbl">LE gap: high vs<br>low CHRI tier</span></div>
+    <div class="stat-note">SVI proxy = PLACES SDOH composite (food insecurity, housing instability, lack of transport, isolation). Census-based SVI finds 760 divergent tracts.</div>
+  </div>
+
+  <!-- Tooltip -->
+  <div id="tip">
+    <div class="tip-name" id="tipName"></div>
+    <div class="tip-row"><span>CHRI Score</span><span id="tipCH"></span></div>
+    <div class="tip-row"><span>SVI Proxy Score</span><span id="tipSD"></span></div>
+    <div class="tip-row"><span>CHRI Tier</span><span id="tipCT"></span></div>
+    <div class="tip-row"><span>SVI Tier</span><span id="tipST"></span></div>
+    <div class="tip-row"><span>Census Tracts</span><span id="tipNT"></span></div>
+    <div class="tip-row"><span>Divergent Tracts</span><span id="tipND"></span></div>
+    <div class="tip-missed" id="tipFlag" style="display:none">⚠ Missed by SVI-based targeting</div>
+  </div>
+
+</div><!-- /wrap -->
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+// PALETTE
+// ═══════════════════════════════════════════════════════════════════════════
+// Bivariate: BV[chriTier 0-2][sdohTier 0-2]
+// BV[2][0] = HIGH CHRI + LOW SVI = bright red = THE MISSED COMMUNITIES
+const BV = [
+  ['#1a7340', '#1d5a7a', '#1535a8'],   // low  CHRI : green → blue
+  ['#b8860b', '#5a6270', '#5b21b6'],   // med  CHRI : amber → purple
+  ['#dc2626', '#c05c14', '#7c2d12'],   // high CHRI : RED   → dark brown
+];
+// Dot mode (like team2): green / yellow / red
+const TIER_COL  = ['#22c55e', '#eab308', '#ef4444'];
+const SDOH_COL  = ['#22c55e', '#eab308', '#ef4444'];
+const TIER_LBL  = ['Low', 'Medium', 'High'];
+
+// ═══════════════════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════════════════
+let mode       = 'dots';
+let sliderX    = 0;
+let isDragging = false;
+let W, H;
+
+// Data
+let countyFeatures = [];
+let countyMap      = {};  // fips → {c,s,f,ch,sd,ct,st,nt,nd}
+let tractPts       = [];  // [[lat,lon,ct,st], ...]
+let pickBuf;
+
+// Three canvases
+const bgC   = document.getElementById('bgC');
+const mainC = document.getElementById('mainC');
+const wrap  = document.getElementById('wrap');
+
+let proj, geoP;
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CANVAS SETUP
+// ═══════════════════════════════════════════════════════════════════════════
+function resize() {
+  W = wrap.clientWidth;
+  H = wrap.clientHeight;
+  [bgC, mainC].forEach(c => {
+    c.width  = W * devicePixelRatio;
+    c.height = H * devicePixelRatio;
+    c.style.width  = W + 'px';
+    c.style.height = H + 'px';
+    c.getContext('2d').setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PROJECTION
+// ═══════════════════════════════════════════════════════════════════════════
+function setupProj(states) {
+  const feat = topojson.feature(states, states.objects.states);
+  proj  = d3.geoAlbersUsa().fitExtent([[24, 20], [W - 20, H - 20]], feat);
+  geoP  = d3.geoPath(proj);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// BACKGROUND  (state fills + borders, drawn once)
+// ═══════════════════════════════════════════════════════════════════════════
+function drawBg(states) {
+  const ctx = bgC.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  const feats = topojson.feature(states, states.objects.states).features;
+  ctx.fillStyle = '#161b22';
+  feats.forEach(f => { ctx.beginPath(); geoP.context(ctx)(f); ctx.fill(); });
+  ctx.strokeStyle = '#30363d'; ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  geoP.context(ctx)(topojson.mesh(states, states.objects.states, (a,b)=>a!==b));
+  ctx.stroke();
+  ctx.strokeStyle = '#3d444d'; ctx.lineWidth = 1;
+  feats.forEach(f => { ctx.beginPath(); geoP.context(ctx)(f); ctx.stroke(); });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PICK BUFFER  (for fast hover hit-testing)
+// ═══════════════════════════════════════════════════════════════════════════
+function buildPick() {
+  pickBuf = document.createElement('canvas');
+  pickBuf.width  = W * devicePixelRatio;
+  pickBuf.height = H * devicePixelRatio;
+  const ctx = pickBuf.getContext('2d');
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  countyFeatures.forEach((f, i) => {
+    const r=(i>>16)&255, g=(i>>8)&255, b=i&255;
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.beginPath(); geoP.context(ctx)(f); ctx.fill();
+  });
+}
+function pickCounty(x, y) {
+  if (!pickBuf) return null;
+  const [r,g,b,a] = pickBuf.getContext('2d').getImageData(
+    Math.round(x*devicePixelRatio), Math.round(y*devicePixelRatio), 1, 1).data;
+  if (a < 100) return null;
+  const idx = (r<<16)|(g<<8)|b;
+  return idx < countyFeatures.length ? countyFeatures[idx] : null;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// COLOR GETTERS
+// ═══════════════════════════════════════════════════════════════════════════
+function bvColor(d)  { return d ? BV[d.ct][d.st] : '#1c2128'; }
+function chriCol(d)  { return d ? TIER_COL[d.ct]  : '#1c2128'; }
+function sdohCol(d)  { return d ? SDOH_COL[d.st]  : '#1c2128'; }
+function missCol(d)  { return (d && d.ct===2 && d.st===0) ? '#dc2626' : 'rgba(28,33,40,0.55)'; }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// DRAW  (main canvas)
+// ═══════════════════════════════════════════════════════════════════════════
+function draw() {
+  const ctx = mainC.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+
+  if (mode === 'dots') {
+    // ── Folium-style: green/yellow/red dots per tract ──────────────────────
+    // County base (subtle fill)
+    countyFeatures.forEach(f => {
+      const d = countyMap[f.id.toString().padStart(5,'0')];
+      ctx.fillStyle = '#1a2030';
+      ctx.beginPath(); geoP.context(ctx)(f); ctx.fill();
+    });
+    // county borders
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 0.3;
+    countyFeatures.forEach(f=>{ ctx.beginPath(); geoP.context(ctx)(f); ctx.stroke(); });
+
+    // Draw tract dots — high CHRI tier last (on top)
+    const r = W > 1000 ? 2.5 : 2;
+    const byTier = [[],[],[]];
+    tractPts.forEach(p => byTier[p[2]].push(p));
+    [0,1,2].forEach(t => {
+      ctx.fillStyle = TIER_COL[t];
+      ctx.globalAlpha = t===2 ? 0.85 : 0.65;
+      byTier[t].forEach(p => {
+        const xy = proj([p[1], p[0]]);
+        if (!xy) return;
+        ctx.beginPath(); ctx.arc(xy[0], xy[1], r, 0, Math.PI*2); ctx.fill();
+      });
+    });
+    ctx.globalAlpha = 1;
+
+  } else if (mode === 'compare') {
+    // ── Split slider: left=CHRI, right=SVI ────────────────────────────────
+    countyFeatures.forEach(f => {
+      const fips = f.id.toString().padStart(5,'0');
+      const d    = countyMap[fips];
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0,0,sliderX,H); ctx.clip();
+      ctx.fillStyle = chriCol(d);
+      ctx.beginPath(); geoP.context(ctx)(f); ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.beginPath(); ctx.rect(sliderX,0,W-sliderX,H); ctx.clip();
+      ctx.fillStyle = sdohCol(d);
+      ctx.beginPath(); geoP.context(ctx)(f); ctx.fill();
+      ctx.restore();
+    });
+    // county borders
+    ctx.strokeStyle = 'rgba(255,255,255,0.07)'; ctx.lineWidth = 0.35;
+    countyFeatures.forEach(f=>{ ctx.beginPath(); geoP.context(ctx)(f); ctx.stroke(); });
+    // slider line + handle
+    ctx.strokeStyle='rgba(255,255,255,0.9)'; ctx.lineWidth=2; ctx.setLineDash([6,4]);
+    ctx.beginPath(); ctx.moveTo(sliderX,0); ctx.lineTo(sliderX,H); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(sliderX,H/2,15,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#0d1117'; ctx.font='bold 12px sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('⇄',sliderX,H/2);
+
+  } else {
+    // ── Bivariate or Missed ────────────────────────────────────────────────
+    const getCol = mode==='missed' ? missCol : bvColor;
+    countyFeatures.forEach(f => {
+      const d = countyMap[f.id.toString().padStart(5,'0')];
+      ctx.fillStyle = getCol(d);
+      ctx.beginPath(); geoP.context(ctx)(f); ctx.fill();
+    });
+    ctx.strokeStyle='rgba(255,255,255,0.07)'; ctx.lineWidth=0.35;
+    countyFeatures.forEach(f=>{ ctx.beginPath(); geoP.context(ctx)(f); ctx.stroke(); });
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// MODE SWITCH
+// ═══════════════════════════════════════════════════════════════════════════
+function setMode(m) {
+  mode = m;
+  ['btnDots','btnBV','btnCompare','btnMissed'].forEach(id=>
+    document.getElementById(id).classList.remove('active'));
+  document.getElementById({dots:'btnDots',bv:'btnBV',compare:'btnCompare',missed:'btnMissed'}[m])
+    .classList.add('active');
+  const isCmp = m==='compare';
+  document.getElementById('cmpHint').style.display = isCmp ? 'block' : 'none';
+  document.getElementById('lblL').style.display   = isCmp ? 'block' : 'none';
+  document.getElementById('lblR').style.display   = isCmp ? 'block' : 'none';
+  mainC.style.cursor = isCmp ? 'ew-resize' : 'crosshair';
+  updateLegend();
+  draw();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// LEGEND
+// ═══════════════════════════════════════════════════════════════════════════
+function buildBVCells() {
+  [2,1,0].forEach(ci => {
+    const row = document.getElementById('bvRow'+ci);
+    row.innerHTML='';
+    [0,1,2].forEach(si => {
+      const c = document.createElement('div');
+      c.className='bv-cell'+(ci===2&&si===0?' missed':'');
+      c.style.background = BV[ci][si];
+      c.title=`CHRI: ${TIER_LBL[ci]}, SVI: ${TIER_LBL[si]}${ci===2&&si===0?' ← MISSED':''}`;
+      row.appendChild(c);
+    });
+  });
+}
+
+function updateLegend() {
+  const title = document.getElementById('legTitle');
+  const bvL   = document.getElementById('bvL');
+  const rows  = document.getElementById('legRows');
+
+  if (mode==='bv') {
+    bvL.style.display='flex'; rows.style.display='none';
+    title.textContent='CHRI × SVI Bivariate';
+    return;
+  }
+  bvL.style.display='none'; rows.style.display='block';
+  if (mode==='dots') {
+    title.textContent='CHRI Risk Tier';
+    rows.innerHTML=['Low CHRI','Medium CHRI','High CHRI'].map((l,i)=>
+      `<div class="leg-row"><div class="leg-swatch" style="background:${TIER_COL[i]}"></div>${l}</div>`
+    ).join('')+'<div style="font-size:.6rem;color:#484f58;margin-top:4px">●  One dot = one census tract</div>';
+  } else if (mode==='compare') {
+    title.textContent='Risk Tier (each half)';
+    rows.innerHTML=[['Low','#22c55e'],['Medium','#eab308'],['High','#ef4444']].map(([l,c])=>
+      `<div class="leg-row"><div class="leg-swatch" style="background:${c}"></div>${l}</div>`
+    ).join('')+'<div style="font-size:.6rem;color:#484f58;margin-top:4px">Left ← CHRI &nbsp;|&nbsp; SVI → Right</div>';
+  } else {
+    title.textContent='Missed Communities';
+    rows.innerHTML=`
+      <div class="leg-row"><div class="leg-swatch" style="background:#dc2626"></div>High CHRI + Low SVI<small>Missed by SVI-based targeting</small></div>
+      <div class="leg-row"><div class="leg-swatch" style="background:#1a2030;border:1px solid #30363d"></div>All other counties</div>`;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// TOOLTIP
+// ═══════════════════════════════════════════════════════════════════════════
+const tip = document.getElementById('tip');
+function showTip(e, f) {
+  const fips = f.id.toString().padStart(5,'0');
+  const d = countyMap[fips];
+  if (!d) { tip.style.display='none'; return; }
+  document.getElementById('tipName').textContent = `${d.c} County, ${d.s}`;
+  document.getElementById('tipCH').textContent   = d.ch.toFixed(1);
+  document.getElementById('tipSD').textContent   = d.sd.toFixed(1);
+  document.getElementById('tipCT').textContent   = TIER_LBL[d.ct] + ' CHRI';
+  document.getElementById('tipST').textContent   = TIER_LBL[d.st] + ' SVI';
+  document.getElementById('tipNT').textContent   = (d.nt||0).toLocaleString();
+  document.getElementById('tipND').textContent   = (d.nd||0).toLocaleString();
+  const missed = d.ct===2 && d.st===0;
+  const flag = document.getElementById('tipFlag');
+  flag.style.display = missed ? 'block' : 'none';
+  tip.style.display = 'block';
+  const rect = wrap.getBoundingClientRect();
+  let tx = e.clientX - rect.left + 16;
+  let ty = e.clientY - rect.top  + 16;
+  if (tx + 240 > W) tx = e.clientX - rect.left - 240;
+  if (ty + 180 > H) ty = e.clientY - rect.top  - 180;
+  tip.style.left = tx+'px'; tip.style.top = ty+'px';
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// MOUSE
+// ═══════════════════════════════════════════════════════════════════════════
+mainC.addEventListener('mousemove', e => {
+  const rect = wrap.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  if (mode==='compare' && isDragging) {
+    sliderX = Math.max(60, Math.min(W-60, x));
+    draw(); return;
+  }
+  const f = pickCounty(x, y);
+  if (f) showTip(e, f); else tip.style.display='none';
+});
+mainC.addEventListener('mousedown', e => {
+  if (mode!=='compare') return;
+  const rect = wrap.getBoundingClientRect();
+  if (Math.abs(e.clientX - rect.left - sliderX) < 30) isDragging=true;
+});
+window.addEventListener('mouseup', ()=>{ isDragging=false; });
+mainC.addEventListener('mouseleave', ()=>{ tip.style.display='none'; });
+
+// ═══════════════════════════════════════════════════════════════════════════
+// LOAD & INIT
+// ═══════════════════════════════════════════════════════════════════════════
+function setLoadProgress(pct, txt) {
+  document.getElementById('loadFill').style.width = pct+'%';
+  document.getElementById('loadTxt').textContent  = txt;
+}
+
+(async () => {
+  try {
+    setLoadProgress(10,'Loading county boundaries…');
+    const [counties, states, mapData, tracts] = await Promise.all([
+      fetch('data/counties-10m.json').then(r=>r.json()),
+      fetch('data/states-10m.json').then(r=>r.json()),
+      fetch('data/map_data.json').then(r=>r.json()),
+      fetch('data/tracts.json').then(r=>r.json()),
+    ]);
+    setLoadProgress(80,'Building map…');
+
+    // Index county data
+    mapData.counties.forEach(c => {
+      countyMap[c.f] = {
+        c: c.c, s: c.s, f: c.f,
+        ch: c.ch, sd: c.sd,
+        ct: c.ch < 42 ? 0 : c.ch < 50 ? 1 : 2,
+        st: c.sd < 17 ? 0 : c.sd < 29 ? 1 : 2,
+        nt: c.n_tracts   || 0,
+        nd: c.n_divergent|| 0,
+      };
+    });
+    countyFeatures = topojson.feature(counties, counties.objects.counties).features;
+    tractPts = tracts;
+
+    setLoadProgress(95,'Rendering…');
+    resize();
+    sliderX = W / 2;
+    setupProj(states);
+    drawBg(states);
+    buildPick();
+    buildBVCells();
+    updateLegend();
+    draw();
+    document.getElementById('loader').style.display='none';
+
+    window.addEventListener('resize', ()=>{
+      resize(); sliderX=W/2; setupProj(states); drawBg(states); buildPick(); draw();
+    });
+
+  } catch(e) {
+    document.getElementById('loadTxt').innerHTML = '<span style="color:#f85149">Error: '+e.message+'</span>';
+    document.getElementById('loadFill').style.background='#f85149';
+  }
+})();
+</script>
+</body>
+</html>

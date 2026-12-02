@@ -15,6 +15,25 @@ CHRI correlates with actual life expectancy at **r = −0.471** (n = 53,003 trac
 
 ---
 
+## Results
+
+### CHRI vs. Life Expectancy (independent validation)
+![CHRI vs Life Expectancy](images/talk_chri_le_validation.png)
+
+### Disease Rates: Divergent Tracts vs. All Tracts
+![Disease Profile](images/talk_disease_profile.png)
+
+### Divergent Tracts by State
+![Divergent States](images/talk_divergent_states.png)
+
+### CHRI Distribution by State
+![CHRI by State](images/talk_chri_by_state.png)
+
+### Model R² Across 10 Diseases (10-state geographic holdout)
+![R² Comparison](images/eval_r2_comparison.png)
+
+---
+
 ## Overview
 
 This project uses CDC PLACES 2024 data covering all 78,445 US census tracts to:

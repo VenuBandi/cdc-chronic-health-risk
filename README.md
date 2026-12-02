@@ -54,18 +54,18 @@ CHRI correlates with actual life expectancy at **r = −0.471** (n = 53,003 trac
 
 ## Model Performance (XGBoost, 10-state geographic holdout)
 
-| Disease | R² | 95% CI | MAE (pp) |
-|---|---|---|---|
-| COPD | 0.9647 | [0.9633, 0.9663] | — |
-| Stroke | 0.9510 | [0.9486, 0.9529] | — |
-| Diabetes | 0.9328 | [0.9302, 0.9354] | — |
-| CHD | 0.9222 | [0.9193, 0.9252] | — |
-| BPMED | 0.9085 | [0.9000, 0.9156] | — |
-| Arthritis | 0.8986 | [0.8942, 0.9022] | — |
-| Cancer | 0.8538 | [0.8476, 0.8615] | — |
-| BPHIGH | 0.8222 | [0.8138, 0.8290] | — |
-| HighChol | 0.7203 | [0.7068, 0.7331] | — |
-| Obesity | 0.6669 | [0.6572, 0.6754] | — |
+| Disease | R² | 95% CI |
+|---|---|---|
+| COPD | 0.9738 | [0.9727, 0.9750] |
+| Stroke | 0.9575 | [0.9555, 0.9593] |
+| Diabetes | 0.9573 | [0.9555, 0.9592] |
+| CHD | 0.9169 | [0.9134, 0.9199] |
+| Arthritis | 0.9032 | [0.8989, 0.9066] |
+| BPMED | 0.9010 | [0.8901, 0.9084] |
+| Cancer | 0.8615 | [0.8555, 0.8688] |
+| BPHIGH | 0.8364 | [0.8297, 0.8424] |
+| HighChol | 0.7670 | [0.7546, 0.7777] |
+| Obesity | 0.7528 | [0.7420, 0.7615] |
 
 > **Note on Cancer R²:** The full research report achieves R²=0.945 for cancer using XGBoost + ACS predictors (poverty, income, race, median age). This repo uses PLACES-only predictors (R²=0.854). Adding ACS Census variables is the planned next step.
 

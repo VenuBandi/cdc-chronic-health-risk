@@ -32,6 +32,24 @@ CHRI correlates with actual life expectancy at **r = −0.471** (n = 53,003 trac
 ### Model R² Across 10 Diseases (10-state geographic holdout)
 ![R² Comparison](images/eval_r2_comparison.png)
 
+### SHAP Feature Importance — 15 Predictors × 10 Diseases
+![SHAP Heatmap](images/shap_importance_heatmap.png)
+
+> SHAP values in StandardScaler space — geographic co-predictors, not causal drivers. Smoking dominates Obesity; hearing loss and physical health days dominate cardiometabolic diseases.
+
+### PC1 Loadings (CHRI Components) + CHRI Score Distribution
+![PCA Loadings and CHRI Distribution](images/pca_loadings_and_chri_dist.png)
+
+> CHD loads highest on PC1 (0.351); Cancer loads lowest (0.189), confirming its structural independence from cardiometabolic burden.
+
+### PCA Scree Plot — 69.5% Variance Explained by PC1
+![PCA Scree Plot](images/pca_scree_plot.png)
+
+### PC1 vs PC2: Disease Burden Structure
+![PC1 vs PC2 Scatter](images/pca_pc1_pc2_scatter.png)
+
+> PC1 = cardiometabolic burden (69.5% variance). PC2 = cancer-related geographic axis (18.2%). Cancer's separation onto PC2 drives its structural independence from CHRI.
+
 ---
 
 ## Key Numbers

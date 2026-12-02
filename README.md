@@ -11,7 +11,7 @@
 
 > Standard socioeconomic vulnerability measures (SVI) would deprioritize **760 US census tracts** — yet these communities carry **CHD rates 56% above average**, diabetes 15% above average, and COPD 25% above average. The Chronic Health Risk Index (CHRI) identifies them. SVI-based targeting alone misses them.
 
-CHRI correlates with actual life expectancy at **r = −0.471** (n = 53,003 tracts, USALEEP — death certificates, independent of BRFSS). High-burden tracts live **4.2 fewer years** on average (76.0 vs 80.2 years).
+CHRI correlates with actual life expectancy at **r = −0.471** (n = 53,003 tracts, USALEEP — death certificates, independent of BRFSS). High-burden tracts live **4.3 fewer years** on average (75.8 vs 80.1 years).
 
 ---
 
@@ -41,7 +41,7 @@ CHRI correlates with actual life expectancy at **r = −0.471** (n = 53,003 trac
 | Census tracts analyzed | 78,445 | CDC PLACES 2024 |
 | PC1 variance (CHRI) | 69.5% | PCA on 10 diseases |
 | r(CHRI, Life Expectancy) | −0.471 (n=53,003) | USALEEP (death certificates) |
-| LE gap: High vs Low CHRI tier | 4.2 years (76.0 vs 80.2) | USALEEP |
+| LE gap: High vs Low CHRI tier | 4.3 years (75.8 vs 80.1) | USALEEP |
 | Divergent tracts (SVI-based) | **760** | Full report (SVI + CHRI) |
 | Divergent tracts (PLACES proxy) | 977 | This repo (PLACES SDOH proxy) |
 | CHD excess in divergent tracts | +56% | CDC PLACES |
